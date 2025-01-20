@@ -38,12 +38,6 @@ SquidImpl.ALLOWLIST = {
 ---@type boolean
 SquidImpl.initialized = false
 
----@type boolean
-local IS_SKIPPING = ((not SquidConfig.is_enabled) or (SquidConfig.is_enabled_in_release and not SystemHelper.is_debug))
-
----@type boolean
-local IS_PRINTING = SquidConfig.is_printing
-
 ---@type string
 local FILEPATH  = SystemHelper.filepath(SquidConfig.app_catalog,
 SquidConfig.log_file_name,
@@ -60,7 +54,7 @@ local debug_getinfo = debug and debug.getinfo
 function SquidImpl.init()
 	if SquidImpl.initialized then return end
 	SquidImpl.initialized = true
-	if not IS_SKIPPING then
+	if not ((not SquidConfig.is_enabled) or (SquidConfig.is_enabled_in_release and not SystemHelper.is_debug)) then
 		sys.set_error_handler(SquidImpl.error_handler)
 		crash.set_file_path(FILEPATH)
 	end
@@ -93,14 +87,15 @@ function SquidImpl.init()
 		.. "\n Territory: "..sys_info.territory
 		.. "\n GMT offset: "..sys_info.gmt_offset
 		.. "\n HTTP User Agent: "..sys_info.user_agent
-	IS_PRINTING = false
+	local was_printing = SquidConfig.is_printing
+	SquidConfig.is_printing = false
 	SquidImpl.log(init_log, INFO, nil, "squid")
-	IS_PRINTING = SquidConfig.is_printing
+	SquidConfig.is_printing = was_printing
 end
 
 function SquidImpl.log(message, level, data_or_tag, tag)
 	-- Check negative conditions first:
-	if IS_SKIPPING
+	if ((not SquidConfig.is_enabled) or (SquidConfig.is_enabled_in_release and not SystemHelper.is_debug))
 	or (level < SquidConfig.min_log_level)
 	then
 		return
@@ -132,15 +127,14 @@ function SquidImpl.log(message, level, data_or_tag, tag)
 	if data_or_tag then
 		if type(data_or_tag) == "table" then
 			data_or_tag = TableToString.convert(data_or_tag, SquidConfig.max_data_depth, nil, SquidConfig.max_data_length, 2, false)
-			complete_line = complete_line .. "\n Data:\n" .. data_or_tag
 		elseif type(data_or_tag) ~= "string" then
 			data_or_tag = tostring(data_or_tag) or ""
-			complete_line = complete_line .. "\n Data: " .. data_or_tag
 		end
+		complete_line = complete_line .. "\n Data: " .. data_or_tag
 	end
 
 	-- Print log to console:
-	if IS_PRINTING then
+	if SquidConfig.is_printing then
 		if SystemHelper.is_mobile then
 			print(complete_line)
 		else
@@ -171,6 +165,7 @@ function SquidImpl.save_logs()
 		end
 		io.close(logfile)
 		UNSAVED_LOGS_TABLE = {}
+		SquidImpl.log("Succesfully saved at: ", SquidImpl.INFO, FILEPATH, "squid")
 		return true
 	else
 		SquidImpl.log("Can't save to file.", ERROR, error_message, "squid")
@@ -189,9 +184,10 @@ end
 
 function SquidImpl.error_handler(source, message, traceback)
 	-- Log error (without printing again) and explicitly save everything
-	IS_PRINTING = false
+	local was_printing = SquidConfig.is_printing
+	SquidConfig.is_printing = false
 	SquidImpl.log("Error:\n Source: "..source.."\n Message: "..message.."\n Traceback: "..traceback, ERROR, nil, "error")
-	IS_PRINTING = SquidConfig.is_printing
+	SquidConfig.is_printing = was_printing
 	SquidImpl.save_logs()
 	ERROR_CALLBACK(source, message, traceback)
 end
@@ -215,9 +211,11 @@ function SquidImpl.check_for_crashes()
 	.. "\n Extra: [\n  " .. crash.get_extra_data(dump) .. "\n ]"
 
 	-- Log crash (without printing):
-	IS_PRINTING = false
+	local was_printing = SquidConfig.is_printing
+	SquidConfig.is_printing = false
 	SquidImpl.log(crash_log, 6, nil, "crash")
-	IS_PRINTING = SquidConfig.is_printing
+	SquidImpl.log("Succesfully saved at: ", SquidImpl.INFO, FILEPATH, "squid")
+	SquidConfig.is_printing = was_printing
 
 	crash.release(dump)
 end

@@ -18,6 +18,13 @@ function init(self)
 	-- Or generic logging function with own logging level:
 	squid.log("My Other Message", squid.DEBUG)
 
+	-- It is ok to print directly numbers or other data too if they can be concatenated to string:
+	squid.warn(1.0)
+	squid.warn(vmath.vector3(1))
+	squid.warn(msg.url())
+	squid.warn(type(1))
+	squid.warn(hash "test")
+
 	-- Errors will be logged with source, message and traceback in console and saved to log file if configured:
 	--assert(false)
 
@@ -30,17 +37,23 @@ function init(self)
 
 	-- Create new instance with optional tag assigned (`none` by default) initially allowed or not
 	self.player_logger = squid.new("player", true)
-	-- Use all API function with the created instance
+	-- Use all API function with the created instance:
 	self.player_logger:info("Logger with 'player' tag")
+	self.player_logger:log("Logger error with 'player' tag", squid.ERROR)
+	self.player_logger:set_allowed("player", false)
+	self.player_logger:warn("Not printing")
 
 	-- Get current configuration:
 	local my_config = squid.get_config()
 	my_config.is_printing = false
 
-	-- Set new configuration:
+	-- Set new configuration with is_printing set to false, so below log will not be printed:
 	squid.set_config(my_config)
+	squid.error("Not printing this")
 
-	squid.error("TEST")
+	-- Set back configuration:
+	my_config.is_printing = true
+	squid.set_config(my_config)
 end
 
 function final()
