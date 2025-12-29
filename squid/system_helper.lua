@@ -26,11 +26,7 @@ end
 ---@param app_catalog		string	Catalog/folder name
 ---@return string
 function SystemHelper.directory(app_catalog)
-	if SystemHelper.is_linux then
-		-- For Linux we modify the default path to make Linux users happy
-		local config_dir = "config/" .. app_catalog
-		return sys.get_save_file(config_dir, "")
-	elseif html5 then
+	if html5 then
 		-- For HTML5 there's no need to get the full path
 		return app_catalog
 	end
@@ -53,11 +49,7 @@ function SystemHelper.filepath(app_catalog, file_name, extension, add_timestamp)
 		file_name = file_name .. "." .. extension
 	end
 
-	if SystemHelper.is_linux then
-		-- For Linux we modify the default path to make Linux users happy
-		local config_dir = "config/" .. app_catalog
-		return sys.get_save_file(config_dir, file_name)
-	elseif html5 then
+	if html5 then
 		-- For HTML5 there's no need to get the full path
 		return app_catalog .. "_" .. file_name
 	end
@@ -72,10 +64,7 @@ end
 function SystemHelper.get_all_files_in_catalog(app_catalog)
 	-- Get the base path for the app catalog
 	local base_file_path
-	if SystemHelper.is_linux then
-		local config_dir = "config/" .. app_catalog
-		base_file_path = sys.get_save_file(config_dir, "")
-	elseif html5 then
+	if html5 then
 		return {}, "HTML5 does not support directory operations."
 	else
 		base_file_path = sys.get_save_file(app_catalog, "")
