@@ -2,6 +2,17 @@ local squid = require "squid.squid"
 
 -- Tip: Before using you can define your custom settings in game.project under "Squid"
 
+local function log_from_wrapper(message, data)
+	squid.info(message, data, "main", squid.STACK_WRAPPER)
+end
+
+-- Simulate a library helper calling its injected logger (Pigeon-style).
+local function library_example(logger)
+	logger:info("Pigeon-style colon call")
+	logger.debug("Dot call with data", { message_id = "player_ready" })
+	logger:trace("Colon call with data", { subscriber_count = 1 })
+end
+
 function init(self)
 	-- If squid is initialized with init() it will handle errors and crashes automatically too
 	squid.init()
@@ -12,11 +23,12 @@ function init(self)
 	-- Use static logging functions with or without optional non-string data and/or tag string:
 	squid.trace("My Trace Message")								-- no data and no tag, uses default tag ("none")
 	squid.debug("My Debug Message  ", { my_test_data = 1 })		-- with optional non-string data (default tag used)
-	squid.info( "My Info Message   ", "main")					-- with string data only (used as tag too)
-	squid.warn( "My Warning Message", "Hello World", "main")	-- with string data and tag ("main" tag is used as tag here)
+	squid.info( "My Info Message   ", "main")					-- string argument is a tag, not Data
+	squid.warn( "My Warning Message", { detail = "Hello World" }, "main") -- data with an explicit tag
 	squid.error("My Error Message  ", vmath.vector3(1), "main")	-- with non-string data and tag
 	-- Or generic logging function with own logging level:
 	squid.log("My Other Message", squid.DEBUG)
+	log_from_wrapper("Reports the caller outside the wrapper", { id = 42 })
 
 	-- It is ok to print directly numbers or other data too if they can be concatenated to string:
 	squid.warn(1.0)
@@ -43,6 +55,14 @@ function init(self)
 	self.player_logger:set_allowed("player", false)
 	self.player_logger:warn("Not printing")
 
+	-- Dot/colon-compatible adapter for an external library:
+	local logger = squid.get_logger("pigeon", true)
+	library_example(logger)
+	-- With Pigeon installed: pigeon.set_dependency_module_log(logger, "pigeon")
+	-- Use STACK_DEFAULT if calling adapter methods directly without a library helper:
+	local direct_logger = squid.get_logger("direct", true, squid.STACK_DEFAULT)
+	direct_logger:info("Reports this direct call site")
+
 	-- Get current configuration:
 	local my_config = squid.get_config()
 	my_config.is_printing = false
@@ -58,6 +78,7 @@ end
 
 function final()
 	-- Explicitly save any unsaved logs and check for crashes in final():
-	--(logs are saved automatically too, in batch every X logs as configured in game.project)
+	-- Logs are also saved automatically when the buffer exceeds unsaved_logs_buffer,
+	-- provided is_saving is enabled. There is no timer-based autosave.
 	squid.final()
 end

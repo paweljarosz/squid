@@ -1,6 +1,7 @@
 /.editor_settings
 /.internal
 /build
+/.deps
 .externalToolBuilders
 .DS_Store
 Thumbs.db

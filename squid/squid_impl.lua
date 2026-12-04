@@ -12,6 +12,9 @@ SquidImpl.INFO =    3
 SquidImpl.WARN =    4
 SquidImpl.ERROR =   5
 
+SquidImpl.STACK_DEFAULT = 3
+SquidImpl.STACK_WRAPPER = 4
+
 --- Localise levels
 local TRACE = 	SquidImpl.TRACE
 local DEBUG = 	SquidImpl.DEBUG
@@ -93,7 +96,7 @@ function SquidImpl.init()
 	SquidConfig.is_printing = was_printing
 end
 
-function SquidImpl.log(message, level, data_or_tag, tag)
+function SquidImpl.log(message, level, data_or_tag, tag, stack_level)
 	-- Check negative conditions first:
 	if ((not SquidConfig.is_enabled) or (SquidConfig.is_enabled_in_release and not SystemHelper.is_debug))
 	or (level < SquidConfig.min_log_level)
@@ -115,7 +118,7 @@ function SquidImpl.log(message, level, data_or_tag, tag)
 	-- Append code line address:
 	local code_address = ""
 	if SystemHelper.is_debug then
-		local info = debug_getinfo(3, "Sl") -- https://www.lua.org/pil/23.1.html
+		local info = debug_getinfo(stack_level or SquidImpl.STACK_DEFAULT, "Sl") -- https://www.lua.org/pil/23.1.html
 		info = info or debug_getinfo(2, "Sl")	-- lower level if called Squid.log directly
 		local short_src = info.short_src
 		local line_number = info.currentline
@@ -123,14 +126,15 @@ function SquidImpl.log(message, level, data_or_tag, tag)
 	end
 	complete_line = complete_line .. " " .. code_address .. ": " .. message
 
-	-- Append optional data:
-	if data_or_tag then
+	-- Append optional non-string data:
+	if data_or_tag ~= nil then
 		if type(data_or_tag) == "table" then
 			data_or_tag = TableToString.convert(data_or_tag, SquidConfig.max_data_depth, nil, SquidConfig.max_data_length, 2, false)
+			complete_line = complete_line .. "\n Data: " .. data_or_tag
 		elseif type(data_or_tag) ~= "string" then
 			data_or_tag = tostring(data_or_tag) or ""
+			complete_line = complete_line .. "\n Data: " .. data_or_tag
 		end
-		complete_line = complete_line .. "\n Data: " .. data_or_tag
 	end
 
 	-- Print log to console:
@@ -165,10 +169,10 @@ function SquidImpl.save_logs()
 		end
 		io.close(logfile)
 		UNSAVED_LOGS_TABLE = {}
-		SquidImpl.log("Succesfully saved at: ", SquidImpl.INFO, FILEPATH, "squid")
+		SquidImpl.log("Succesfully saved at: "..FILEPATH, SquidImpl.INFO, nil, "squid")
 		return true
 	else
-		SquidImpl.log("Can't save to file.", ERROR, error_message, "squid")
+		SquidImpl.log("Can't save to file. "..(error_message or ""), ERROR, nil, "squid")
 		return false
 	end
 end
@@ -186,7 +190,7 @@ function SquidImpl.error_handler(source, message, traceback)
 	-- Log error (without printing again) and explicitly save everything
 	local was_printing = SquidConfig.is_printing
 	SquidConfig.is_printing = false
-	SquidImpl.log("Error:\n Source: "..source.."\n Message: "..message.."\n Traceback: "..traceback, ERROR, nil, "error")
+	SquidImpl.log("Error:\n Source: "..(source or "").."\n Message: "..(message or "").."\n Traceback: "..(traceback or ""), ERROR, nil, "error")
 	SquidConfig.is_printing = was_printing
 	SquidImpl.save_logs()
 	ERROR_CALLBACK(source, message, traceback)
@@ -214,7 +218,7 @@ function SquidImpl.check_for_crashes()
 	local was_printing = SquidConfig.is_printing
 	SquidConfig.is_printing = false
 	SquidImpl.log(crash_log, 6, nil, "crash")
-	SquidImpl.log("Succesfully saved at: ", SquidImpl.INFO, FILEPATH, "squid")
+	SquidImpl.log("Succesfully saved at: "..FILEPATH, SquidImpl.INFO, nil, "squid")
 	SquidConfig.is_printing = was_printing
 
 	crash.release(dump)

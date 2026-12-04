@@ -1,3 +1,5 @@
 /.defold/api
 /.idea
 /.vscode
+/.deps
+/tests
